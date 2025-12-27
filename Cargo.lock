@@ -1006,8 +1006,7 @@ checksum = "a8d1add55171497b4705a648c6b583acafb01d58050a51727785f0b2c8e0a2b2"
 [[package]]
 name = "glow"
 version = "0.16.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5e5ea60d70410161c8bf5da3fdfeaa1c72ed2c15f8bbb9d19fe3a4fad085f08"
+source = "git+https://github.com/fand/glow?branch=notan-wgpu-integration#16b15a245c83e16fd8c36f4fbc2f948fb8a6bf92"
 dependencies = [
  "js-sys",
  "slotmap",

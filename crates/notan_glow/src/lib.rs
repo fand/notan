@@ -19,13 +19,13 @@ mod html_image;
 
 use crate::buffer::Kind;
 use crate::pipeline::get_inner_attrs;
-use crate::texture::{texture_format, texture_type, TextureKey};
+use crate::texture::{texture_format, texture_type};
+pub use crate::texture::{TextureKey, InnerTexture};
 use crate::texture_source::{add_empty_texture, add_texture_from_bytes, add_texture_from_image};
 use crate::to_glow::ToGlow;
 use buffer::InnerBuffer;
 use pipeline::{InnerPipeline, VertexAttributes};
 use render_target::InnerRenderTexture;
-use texture::InnerTexture;
 
 pub struct GlowBackend {
     pub gl: Context,
@@ -82,6 +82,15 @@ impl GlowBackend {
         let gl = unsafe { Context::from_loader_function(loader_function) };
 
         Self::from(gl, "opengl_es")
+    }
+
+    /// Create from external WebGL2 context
+    #[cfg(target_arch = "wasm32")]
+    pub fn from_webgl2_context(
+        webgl2_ctx: web_sys::WebGl2RenderingContext,
+    ) -> Result<Self, String> {
+        let gl = glow::Context::from_webgl2_context(webgl2_ctx);
+        Self::from(gl, "webgl2")
     }
 
     fn from(gl: Context, api: &str) -> Result<Self, String> {
@@ -361,6 +370,57 @@ impl GlowBackend {
         self.texture_count += 1;
         self.textures.insert(self.texture_count, inner_texture);
         Ok(self.texture_count)
+    }
+}
+
+// Public texture handle accessors
+impl GlowBackend {
+    /// Get raw glow::Texture handle from Notan texture ID
+    pub fn get_texture_handle(&self, texture_id: u64) -> Option<TextureKey> {
+        self.textures.get(&texture_id).map(|t| t.texture)
+    }
+
+    /// Get raw WebGlTexture from Notan texture ID
+    #[cfg(target_arch = "wasm32")]
+    pub fn get_raw_texture(&self, texture_id: u64) -> Option<web_sys::WebGlTexture> {
+        let texture_key = self.textures.get(&texture_id)?.texture;
+        self.gl.get_raw_texture(texture_key)
+    }
+
+    /// Flush pending GL commands
+    pub fn flush(&self) {
+        unsafe {
+            self.gl.flush();
+        }
+    }
+
+    /// Unbind all samplers (reset wgpu's sampler bindings)
+    pub fn unbind_samplers(&self) {
+        unsafe {
+            // Unbind samplers from texture units 0-7
+            for i in 0..8 {
+                self.gl.bind_sampler(i, None);
+            }
+        }
+    }
+
+    /// Register an external texture (created outside of Notan)
+    pub fn register_external_texture(
+        &mut self,
+        handle: TextureKey,
+        width: u32,
+        height: u32,
+        use_mipmaps: bool,
+    ) -> u64 {
+        let id = self.texture_count;
+        self.texture_count += 1;
+        let inner = texture::InnerTexture {
+            texture: handle,
+            size: (width, height),
+            use_mipmaps,
+        };
+        self.textures.insert(id, inner);
+        id
     }
 }
 

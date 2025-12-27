@@ -19,7 +19,7 @@ bytemuck.workspace = true
 hashbrown.workspace = true
 image.workspace = true
 
-glow = "0.16.0"
+glow = { git = "https://github.com/fand/glow", branch = "notan-wgpu-integration" }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true
